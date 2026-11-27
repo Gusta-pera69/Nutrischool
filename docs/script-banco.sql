@@ -7,7 +7,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE Usuario (
     id_usuario INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT UNIQUE,
-    senha_hash TEXT NOT NULL,
+    senha TEXT NOT NULL,
     CPF TEXT UNIQUE,
     tipo_usuario TEXT NOT NULL,
     status_da_conta TEXT NOT NULL DEFAULT 'ativo',
