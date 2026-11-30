@@ -1,9 +1,11 @@
+
 import { useEffect, useState } from 'react';
 import {
   Alert,
   ActivityIndicator,
   ScrollView,
   Text,
+  TextInput,
   Pressable,
   View,
 } from 'react-native';
@@ -16,7 +18,6 @@ const VERDE_CLARO = '#EAF5ED';
 const FUNDO = '#F3F8F4';
 const CINZA = '#68756C';
 
-// Registra data e hora local, sem conversão para UTC.
 function obterDataHoraLocal() {
   const agora = new Date();
   const ano = agora.getFullYear();
@@ -38,6 +39,10 @@ export default function AlunoScreen({ usuario, onSair }) {
   const [carregando, setCarregando] = useState(true);
   const [confirmado, setConfirmado] = useState(false);
   const [atualizando, setAtualizando] = useState(false);
+
+  // Pesquisa e ordenação da cantina
+  const [pesquisaProduto, setPesquisaProduto] = useState('');
+  const [ordemProdutos, setOrdemProdutos] = useState('padrao');
 
   const idAluno = usuario?.id_aluno;
   const pedidoMaisRecente = pedidos.length > 0 ? pedidos[0] : null;
@@ -149,6 +154,32 @@ export default function AlunoScreen({ usuario, onSair }) {
     (soma, item) => soma + item.quantidade,
     0
   );
+
+  // Filtra os produtos pelo nome e aplica a ordenação escolhida.
+  const produtosExibidos = produtos
+    .filter(produto =>
+      String(produto.Nome || '')
+        .toLowerCase()
+        .includes(pesquisaProduto.trim().toLowerCase())
+    )
+    .sort((a, b) => {
+      if (ordemProdutos === 'menor') {
+        return Number(a.Preco) - Number(b.Preco);
+      }
+
+      if (ordemProdutos === 'maior') {
+        return Number(b.Preco) - Number(a.Preco);
+      }
+
+      if (ordemProdutos === 'nome') {
+        return String(a.Nome || '').localeCompare(
+          String(b.Nome || ''),
+          'pt-BR'
+        );
+      }
+
+      return 0;
+    });
 
   async function finalizarPedido() {
     if (carrinho.length === 0) {
@@ -732,7 +763,6 @@ export default function AlunoScreen({ usuario, onSair }) {
               </View>
             </Cartao>
 
-            {/* RESUMO DA MERENDA */}
             <Pressable onPress={() => setAba('merenda')}>
               <Cartao>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -788,7 +818,6 @@ export default function AlunoScreen({ usuario, onSair }) {
               </Cartao>
             </Pressable>
 
-            {/* RESUMO DO PEDIDO */}
             <Pressable onPress={() => setAba('pedidos')}>
               <Cartao>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -1183,33 +1212,164 @@ export default function AlunoScreen({ usuario, onSair }) {
               </Pressable>
             </Cartao>
 
-            {/* PRODUTOS */}
+            {/* PESQUISA DE PRODUTOS */}
+            <Text
+              style={{
+                color: VERDE_ESCURO,
+                fontWeight: 'bold',
+                fontSize: 17,
+                marginBottom: 10,
+              }}
+            >
+              Encontrar um lanche
+            </Text>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#DCE9DE',
+                borderRadius: 13,
+                paddingHorizontal: 13,
+                marginBottom: 14,
+              }}
+            >
+              <MaterialCommunityIcons
+                name="magnify"
+                size={23}
+                color={CINZA}
+              />
+
+              <TextInput
+                value={pesquisaProduto}
+                onChangeText={setPesquisaProduto}
+                placeholder="Pesquisar produto..."
+                placeholderTextColor="#89938B"
+                style={{
+                  flex: 1,
+                  paddingVertical: 13,
+                  paddingHorizontal: 9,
+                  color: VERDE_ESCURO,
+                  fontSize: 14,
+                }}
+                returnKeyType="search"
+                autoCapitalize="none"
+              />
+
+              {pesquisaProduto.length > 0 && (
+                <Pressable onPress={() => setPesquisaProduto('')}>
+                  <MaterialCommunityIcons
+                    name="close-circle"
+                    size={21}
+                    color={CINZA}
+                  />
+                </Pressable>
+              )}
+            </View>
+
+            {/* ORDENAÇÃO */}
+            <Text
+              style={{
+                color: VERDE_ESCURO,
+                fontWeight: 'bold',
+                fontSize: 14,
+                marginBottom: 9,
+              }}
+            >
+              Organizar produtos
+            </Text>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginBottom: 17,
+              }}
+            >
+              {[
+                { valor: 'padrao', texto: 'Padrão', icone: 'sort' },
+                { valor: 'menor', texto: 'Menor preço', icone: 'sort-ascending' },
+                { valor: 'maior', texto: 'Maior preço', icone: 'sort-descending' },
+                { valor: 'nome', texto: 'A–Z', icone: 'sort-alphabetical-ascending' },
+              ].map(opcao => {
+                const selecionado = ordemProdutos === opcao.valor;
+
+                return (
+                  <Pressable
+                    key={opcao.valor}
+                    onPress={() => setOrdemProdutos(opcao.valor)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: selecionado ? VERDE : '#FFFFFF',
+                      borderWidth: 1,
+                      borderColor: selecionado ? VERDE : '#DCE9DE',
+                      paddingHorizontal: 11,
+                      paddingVertical: 9,
+                      borderRadius: 10,
+                    }}
+                  >
+                    <MaterialCommunityIcons
+                      name={opcao.icone}
+                      size={16}
+                      color={selecionado ? '#FFFFFF' : VERDE}
+                    />
+                    <Text
+                      style={{
+                        color: selecionado ? '#FFFFFF' : VERDE_ESCURO,
+                        fontSize: 11,
+                        fontWeight: 'bold',
+                        marginLeft: 5,
+                      }}
+                    >
+                      {opcao.texto}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* LISTA DE PRODUTOS */}
             <View
               style={{
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 marginBottom: 12,
-                marginTop: 5,
+                marginTop: 2,
               }}
             >
               <Text style={{ color: VERDE_ESCURO, fontWeight: 'bold', fontSize: 16 }}>
                 Produtos disponíveis
               </Text>
               <Text style={{ color: CINZA, fontSize: 12 }}>
-                {produtos.length} produto(s)
+                {produtosExibidos.length} produto(s)
               </Text>
             </View>
 
-            {produtos.length === 0 ? (
+            {produtosExibidos.length === 0 ? (
               <Cartao>
-                <MaterialCommunityIcons name="store-off-outline" size={32} color={CINZA} />
-                <Text style={{ color: CINZA, marginTop: 8 }}>
-                  Nenhum produto disponível no momento.
+                <MaterialCommunityIcons
+                  name={produtos.length === 0 ? 'store-off-outline' : 'magnify'}
+                  size={32}
+                  color={CINZA}
+                />
+                <Text style={{ color: VERDE_ESCURO, fontWeight: 'bold', marginTop: 8 }}>
+                  {produtos.length === 0
+                    ? 'Nenhum produto disponível'
+                    : 'Nenhum produto encontrado'}
+                </Text>
+                <Text style={{ color: CINZA, marginTop: 5 }}>
+                  {produtos.length === 0
+                    ? 'Não há produtos disponíveis no momento.'
+                    : 'Tente pesquisar usando outro nome.'}
                 </Text>
               </Cartao>
             ) : (
-              produtos.map(produto => (
+              produtosExibidos.map(produto => (
                 <Cartao key={produto.id_produto}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <View
