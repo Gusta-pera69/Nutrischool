@@ -44,7 +44,6 @@ CREATE TABLE Funcionario (
     CHECK (acesso IN ('CANTINA', 'COZINHA_ESCOLA'))
 );
 
-
 CREATE TABLE CardapioMerenda (
     id_cardapio INTEGER PRIMARY KEY AUTOINCREMENT,
     data_cardapio TEXT NOT NULL UNIQUE,
@@ -64,7 +63,6 @@ CREATE TABLE ConfirmacaoMerenda (
         REFERENCES CardapioMerenda(id_cardapio) ON DELETE RESTRICT,
     UNIQUE (id_aluno, id_cardapio)
 );
-
 
 CREATE TABLE Pedido (
     id_pedido INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,7 +84,6 @@ CREATE TABLE ProdutoCantina (
     CHECK (Quantidade_estoque >= 0)
 );
 
-
 CREATE TABLE ItemPedido (
     id_item INTEGER PRIMARY KEY AUTOINCREMENT,
     id_pedido INTEGER NOT NULL,
@@ -100,19 +97,22 @@ CREATE TABLE ItemPedido (
     UNIQUE (id_pedido, id_produto)
 );
 
+-- USUÁRIOS DE DEMONSTRAÇÃO
+-- Senha de todos os usuários: 123456
+
 INSERT INTO Usuario
     (id_usuario, email, senha, CPF, tipo_usuario, status_da_conta, data_inativacao)
 VALUES
-    (1, 'ana@teste.local',      'HASH_DEMO_ANA',      NULL,          'ALUNO',       'ativo', NULL),
-    (2, 'bruno@teste.local',    'HASH_DEMO_BRUNO',    NULL,          'ALUNO',       'ativo', NULL),
-    (3, 'carla@teste.local',    'HASH_DEMO_CARLA',    NULL,          'ALUNO',       'ativo', NULL),
-    (4, 'daniel@teste.local',   'HASH_DEMO_DANIEL',   NULL,          'ALUNO',       'ativo', NULL),
-    (5, 'eduarda@teste.local',  'HASH_DEMO_EDUARDA',  NULL,          'ALUNO',       'ativo', NULL),
-    (6, NULL,                   'HASH_DEMO_MARCIA',   '12345678901', 'FUNCIONARIO', 'ativo', NULL),
-    (7, NULL,                   'HASH_DEMO_PAULO',    '98765432100', 'FUNCIONARIO', 'ativo', NULL),
-    (8, NULL,                   'HASH_DEMO_LUCIA',    '11122233344', 'FUNCIONARIO', 'ativo', NULL),
-    (9, NULL,                   'HASH_DEMO_ROBERTO',  '55566677788', 'FUNCIONARIO', 'ativo', NULL),
-    (10, NULL,                  'HASH_DEMO_FERNANDA', '99988877766', 'FUNCIONARIO', 'ativo', NULL);
+    (1, 'ana@teste.local',      '123456', NULL,          'ALUNO',       'ativo', NULL),
+    (2, 'bruno@teste.local',    '123456', NULL,          'ALUNO',       'ativo', NULL),
+    (3, 'carla@teste.local',    '123456', NULL,          'ALUNO',       'ativo', NULL),
+    (4, 'daniel@teste.local',   '123456', NULL,          'ALUNO',       'ativo', NULL),
+    (5, 'eduarda@teste.local',  '123456', NULL,          'ALUNO',       'ativo', NULL),
+    (6, NULL,                   '123456', '12345678901', 'FUNCIONARIO', 'ativo', NULL),
+    (7, NULL,                   '123456', '98765432100', 'FUNCIONARIO', 'ativo', NULL),
+    (8, NULL,                   '123456', '11122233344', 'FUNCIONARIO', 'ativo', NULL),
+    (9, NULL,                   '123456', '55566677788', 'FUNCIONARIO', 'ativo', NULL),
+    (10, NULL,                  '123456', '99988877766', 'FUNCIONARIO', 'ativo', NULL);
 
 INSERT INTO Aluno (id_aluno, Nome, Turma, id_usuario) VALUES
     (1, 'Ana Silva', '1A', 1),
