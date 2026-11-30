@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -17,6 +16,19 @@ const VERDE_CLARO = '#EAF5ED';
 const FUNDO = '#F3F8F4';
 const CINZA = '#68756C';
 
+// Registra data e hora local, sem conversão para UTC.
+function obterDataHoraLocal() {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = String(agora.getMonth() + 1).padStart(2, '0');
+  const dia = String(agora.getDate()).padStart(2, '0');
+  const hora = String(agora.getHours()).padStart(2, '0');
+  const minuto = String(agora.getMinutes()).padStart(2, '0');
+  const segundo = String(agora.getSeconds()).padStart(2, '0');
+
+  return `${ano}-${mes}-${dia} ${hora}:${minuto}:${segundo}`;
+}
+
 export default function AlunoScreen({ usuario, onSair }) {
   const [aba, setAba] = useState('inicio');
   const [produtos, setProdutos] = useState([]);
@@ -28,6 +40,7 @@ export default function AlunoScreen({ usuario, onSair }) {
   const [atualizando, setAtualizando] = useState(false);
 
   const idAluno = usuario?.id_aluno;
+  const pedidoMaisRecente = pedidos.length > 0 ? pedidos[0] : null;
 
   async function carregarDados() {
     if (!idAluno) {
@@ -170,8 +183,7 @@ export default function AlunoScreen({ usuario, onSair }) {
           }
         }
 
-        const agora = new Date();
-        const dataHora = agora.toISOString().slice(0, 19);
+        const dataHora = obterDataHoraLocal();
 
         const resultado = await db.runAsync(
           `INSERT INTO Pedido (id_aluno, data_hora_pedido, status)
@@ -302,7 +314,7 @@ export default function AlunoScreen({ usuario, onSair }) {
         [
           idAluno,
           cardapio.id_cardapio,
-          agora.toISOString().slice(0, 19),
+          obterDataHoraLocal(),
         ]
       );
 
@@ -370,6 +382,42 @@ export default function AlunoScreen({ usuario, onSair }) {
           </Text>
         ) : null}
       </View>
+    );
+  }
+
+  function BotaoVoltar() {
+    return (
+      <Pressable
+        onPress={() => setAba('inicio')}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          alignSelf: 'flex-start',
+          backgroundColor: '#FFFFFF',
+          borderWidth: 1,
+          borderColor: '#DCE9DE',
+          paddingHorizontal: 13,
+          paddingVertical: 9,
+          borderRadius: 12,
+          marginBottom: 17,
+        }}
+      >
+        <MaterialCommunityIcons
+          name="arrow-left"
+          size={19}
+          color={VERDE}
+        />
+        <Text
+          style={{
+            color: VERDE,
+            fontWeight: 'bold',
+            marginLeft: 6,
+            fontSize: 13,
+          }}
+        >
+          Voltar ao início
+        </Text>
+      </Pressable>
     );
   }
 
@@ -582,6 +630,24 @@ export default function AlunoScreen({ usuario, onSair }) {
         </View>
       </View>
 
+      {/* MENU SUPERIOR */}
+      <View
+        style={{
+          flexDirection: 'row',
+          backgroundColor: '#FFFFFF',
+          paddingHorizontal: 9,
+          paddingVertical: 9,
+          borderBottomWidth: 1,
+          borderBottomColor: '#E3EBE4',
+          elevation: 4,
+        }}
+      >
+        <BotaoAba nome="inicio" texto="Início" icone="home-outline" />
+        <BotaoAba nome="merenda" texto="Merenda" icone="food-apple-outline" />
+        <BotaoAba nome="cantina" texto="Cantina" icone="store-outline" />
+        <BotaoAba nome="pedidos" texto="Pedidos" icone="receipt-text-outline" />
+      </View>
+
       {/* CONTEÚDO */}
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -666,12 +732,110 @@ export default function AlunoScreen({ usuario, onSair }) {
               </View>
             </Cartao>
 
+            {/* RESUMO DA MERENDA */}
+            <Pressable onPress={() => setAba('merenda')}>
+              <Cartao>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View
+                    style={{
+                      width: 45,
+                      height: 45,
+                      borderRadius: 14,
+                      backgroundColor: VERDE_CLARO,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <MaterialCommunityIcons
+                      name="food-apple"
+                      size={25}
+                      color={VERDE}
+                    />
+                  </View>
+
+                  <View style={{ flex: 1, marginLeft: 11 }}>
+                    <Text style={{ color: VERDE_ESCURO, fontWeight: 'bold', fontSize: 15 }}>
+                      Merenda de hoje
+                    </Text>
+                    <Text style={{ color: CINZA, fontSize: 12, marginTop: 4 }}>
+                      {!cardapio
+                        ? 'Nenhum cardápio disponível.'
+                        : confirmado
+                        ? 'Sua merenda já foi confirmada.'
+                        : 'Você ainda não confirmou sua merenda.'}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={{
+                      backgroundColor: confirmado ? VERDE_CLARO : '#FFF3E2',
+                      paddingHorizontal: 9,
+                      paddingVertical: 6,
+                      borderRadius: 20,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: confirmado ? VERDE : '#A66A20',
+                        fontSize: 10,
+                        fontWeight: 'bold',
+                      }}
+                    >
+                      {!cardapio ? 'INDISPONÍVEL' : confirmado ? 'CONFIRMADA' : 'PENDENTE'}
+                    </Text>
+                  </View>
+                </View>
+              </Cartao>
+            </Pressable>
+
+            {/* RESUMO DO PEDIDO */}
+            <Pressable onPress={() => setAba('pedidos')}>
+              <Cartao>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View
+                    style={{
+                      width: 45,
+                      height: 45,
+                      borderRadius: 14,
+                      backgroundColor: '#EDEBFA',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <MaterialCommunityIcons
+                      name="receipt-text-outline"
+                      size={25}
+                      color="#6655A5"
+                    />
+                  </View>
+
+                  <View style={{ flex: 1, marginLeft: 11 }}>
+                    <Text style={{ color: VERDE_ESCURO, fontWeight: 'bold', fontSize: 15 }}>
+                      Pedido da cantina
+                    </Text>
+                    <Text style={{ color: CINZA, fontSize: 12, marginTop: 4 }}>
+                      {pedidoMaisRecente
+                        ? `Pedido #${pedidoMaisRecente.id_pedido} · ${pedidoMaisRecente.status}`
+                        : 'Você ainda não realizou pedidos.'}
+                    </Text>
+                  </View>
+
+                  <MaterialCommunityIcons
+                    name="chevron-right"
+                    size={23}
+                    color={VERDE}
+                  />
+                </View>
+              </Cartao>
+            </Pressable>
+
             <Text
               style={{
                 fontSize: 17,
                 fontWeight: 'bold',
                 color: VERDE_ESCURO,
                 marginBottom: 12,
+                marginTop: 3,
               }}
             >
               Acesso rápido
@@ -702,7 +866,7 @@ export default function AlunoScreen({ usuario, onSair }) {
                       Merenda do dia
                     </Text>
                     <Text style={{ fontSize: 12, color: CINZA, marginTop: 4 }}>
-                      Consulte e confirme sua refeição.
+                      Consulte o cardápio e confirme sua refeição.
                     </Text>
                   </View>
 
@@ -805,72 +969,101 @@ export default function AlunoScreen({ usuario, onSair }) {
         {/* MERENDA */}
         {aba === 'merenda' && (
           <>
+            <BotaoVoltar />
+
             <Titulo subtitulo="Confira a refeição disponibilizada pela escola.">
               Merenda do dia
             </Titulo>
 
             {cardapio ? (
-              <Cartao>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 17 }}>
+              <>
+                <Cartao
+                  estilo={{
+                    backgroundColor: confirmado ? VERDE_CLARO : '#FFFFFF',
+                    borderColor: confirmado ? '#CDE5D2' : '#E6EEE7',
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <MaterialCommunityIcons
+                      name={confirmado ? 'check-circle' : 'information-outline'}
+                      size={25}
+                      color={VERDE}
+                    />
+                    <View style={{ flex: 1, marginLeft: 10 }}>
+                      <Text style={{ color: VERDE_ESCURO, fontWeight: 'bold', fontSize: 15 }}>
+                        {confirmado ? 'Merenda confirmada!' : 'Confirmação pendente'}
+                      </Text>
+                      <Text style={{ color: CINZA, fontSize: 12, marginTop: 3 }}>
+                        {confirmado
+                          ? 'Sua participação na merenda de hoje está registrada.'
+                          : 'Confira o cardápio e confirme sua refeição.'}
+                      </Text>
+                    </View>
+                  </View>
+                </Cartao>
+
+                <Cartao>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 17 }}>
+                    <View
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 15,
+                        backgroundColor: VERDE_CLARO,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <MaterialCommunityIcons name="food-apple" size={27} color={VERDE} />
+                    </View>
+
+                    <View style={{ marginLeft: 12 }}>
+                      <Text style={{ fontSize: 17, fontWeight: 'bold', color: VERDE_ESCURO }}>
+                        Cardápio de hoje
+                      </Text>
+                      <Text style={{ fontSize: 12, color: CINZA }}>
+                        Refeição escolar
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={{ fontSize: 17, color: '#35463A', lineHeight: 25 }}>
+                    {cardapio.descricao}
+                  </Text>
+
                   <View
                     style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 15,
-                      backgroundColor: VERDE_CLARO,
-                      justifyContent: 'center',
+                      backgroundColor: FUNDO,
+                      padding: 13,
+                      borderRadius: 12,
+                      marginTop: 17,
+                      flexDirection: 'row',
                       alignItems: 'center',
                     }}
                   >
-                    <MaterialCommunityIcons name="food-apple" size={27} color={VERDE} />
-                  </View>
-
-                  <View style={{ marginLeft: 12 }}>
-                    <Text style={{ fontSize: 17, fontWeight: 'bold', color: VERDE_ESCURO }}>
-                      Cardápio de hoje
-                    </Text>
-                    <Text style={{ fontSize: 12, color: CINZA }}>
-                      Refeição escolar
+                    <MaterialCommunityIcons name="clock-outline" size={21} color={VERDE} />
+                    <Text style={{ color: CINZA, marginLeft: 8, fontSize: 13 }}>
+                      Limite de confirmação: {cardapio.horario_limite_confirmacao}
                     </Text>
                   </View>
-                </View>
 
-                <Text style={{ fontSize: 17, color: '#35463A', lineHeight: 25 }}>
-                  {cardapio.descricao}
-                </Text>
-
-                <View
-                  style={{
-                    backgroundColor: FUNDO,
-                    padding: 13,
-                    borderRadius: 12,
-                    marginTop: 17,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                  }}
-                >
-                  <MaterialCommunityIcons name="clock-outline" size={21} color={VERDE} />
-                  <Text style={{ color: CINZA, marginLeft: 8, fontSize: 13 }}>
-                    Limite de confirmação: {cardapio.horario_limite_confirmacao}
-                  </Text>
-                </View>
-
-                <Pressable
-                  onPress={confirmarMerenda}
-                  disabled={confirmado}
-                  style={{
-                    backgroundColor: confirmado ? '#AAB9AE' : VERDE,
-                    padding: 15,
-                    borderRadius: 13,
-                    marginTop: 18,
-                    alignItems: 'center',
-                  }}
-                >
-                  <Text style={{ color: '#FFFFFF', fontWeight: 'bold', fontSize: 14 }}>
-                    {confirmado ? 'Merenda confirmada' : 'Confirmar minha merenda'}
-                  </Text>
-                </Pressable>
-              </Cartao>
+                  <Pressable
+                    onPress={confirmarMerenda}
+                    disabled={confirmado}
+                    style={{
+                      backgroundColor: confirmado ? '#AAB9AE' : VERDE,
+                      padding: 15,
+                      borderRadius: 13,
+                      marginTop: 18,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontWeight: 'bold', fontSize: 14 }}>
+                      {confirmado ? 'Merenda confirmada' : 'Confirmar minha merenda'}
+                    </Text>
+                  </Pressable>
+                </Cartao>
+              </>
             ) : (
               <Cartao>
                 <MaterialCommunityIcons name="calendar-blank-outline" size={35} color={VERDE} />
@@ -888,85 +1081,13 @@ export default function AlunoScreen({ usuario, onSair }) {
         {/* CANTINA */}
         {aba === 'cantina' && (
           <>
+            <BotaoVoltar />
+
             <Titulo subtitulo="Escolha seus produtos e monte seu pedido.">
               Cantina
             </Titulo>
 
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 12,
-              }}
-            >
-              <Text style={{ color: VERDE_ESCURO, fontWeight: 'bold', fontSize: 16 }}>
-                Produtos disponíveis
-              </Text>
-              <Text style={{ color: CINZA, fontSize: 12 }}>
-                {produtos.length} produto(s)
-              </Text>
-            </View>
-
-            {produtos.length === 0 ? (
-              <Cartao>
-                <MaterialCommunityIcons name="store-off-outline" size={32} color={CINZA} />
-                <Text style={{ color: CINZA, marginTop: 8 }}>
-                  Nenhum produto disponível no momento.
-                </Text>
-              </Cartao>
-            ) : (
-              produtos.map(produto => (
-                <Cartao key={produto.id_produto}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <View
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 14,
-                        backgroundColor: VERDE_CLARO,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <MaterialCommunityIcons name="food" size={26} color={VERDE} />
-                    </View>
-
-                    <View style={{ flex: 1, marginLeft: 12 }}>
-                      <Text style={{ fontSize: 16, fontWeight: 'bold', color: VERDE_ESCURO }}>
-                        {produto.Nome}
-                      </Text>
-                      <Text style={{ fontSize: 15, color: VERDE, fontWeight: 'bold', marginTop: 4 }}>
-                        {formatarPreco(produto.Preco)}
-                      </Text>
-                      <Text style={{ color: CINZA, fontSize: 11, marginTop: 3 }}>
-                        Estoque: {produto.Quantidade_estoque}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Pressable
-                    onPress={() => adicionarCarrinho(produto)}
-                    style={{
-                      backgroundColor: VERDE,
-                      borderRadius: 11,
-                      padding: 12,
-                      alignItems: 'center',
-                      marginTop: 14,
-                      flexDirection: 'row',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <MaterialCommunityIcons name="plus" size={19} color="#FFFFFF" />
-                    <Text style={{ color: '#FFFFFF', fontWeight: 'bold', marginLeft: 6 }}>
-                      Adicionar ao carrinho
-                    </Text>
-                  </Pressable>
-                </Cartao>
-              ))
-            )}
-
-            {/* CARRINHO */}
+            {/* CARRINHO NO TOPO */}
             <Cartao estilo={{ borderColor: '#D5E8D9', borderWidth: 1.5 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
                 <MaterialCommunityIcons name="cart-outline" size={25} color={VERDE} />
@@ -991,7 +1112,7 @@ export default function AlunoScreen({ usuario, onSair }) {
 
               {carrinho.length === 0 ? (
                 <Text style={{ color: CINZA, fontSize: 13, paddingVertical: 8 }}>
-                  Seu carrinho está vazio. Adicione algum produto.
+                  Seu carrinho está vazio. Adicione algum produto abaixo.
                 </Text>
               ) : (
                 carrinho.map(item => (
@@ -1061,12 +1182,90 @@ export default function AlunoScreen({ usuario, onSair }) {
                 </Text>
               </Pressable>
             </Cartao>
+
+            {/* PRODUTOS */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 12,
+                marginTop: 5,
+              }}
+            >
+              <Text style={{ color: VERDE_ESCURO, fontWeight: 'bold', fontSize: 16 }}>
+                Produtos disponíveis
+              </Text>
+              <Text style={{ color: CINZA, fontSize: 12 }}>
+                {produtos.length} produto(s)
+              </Text>
+            </View>
+
+            {produtos.length === 0 ? (
+              <Cartao>
+                <MaterialCommunityIcons name="store-off-outline" size={32} color={CINZA} />
+                <Text style={{ color: CINZA, marginTop: 8 }}>
+                  Nenhum produto disponível no momento.
+                </Text>
+              </Cartao>
+            ) : (
+              produtos.map(produto => (
+                <Cartao key={produto.id_produto}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 14,
+                        backgroundColor: VERDE_CLARO,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <MaterialCommunityIcons name="food" size={26} color={VERDE} />
+                    </View>
+
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={{ fontSize: 16, fontWeight: 'bold', color: VERDE_ESCURO }}>
+                        {produto.Nome}
+                      </Text>
+                      <Text style={{ fontSize: 15, color: VERDE, fontWeight: 'bold', marginTop: 4 }}>
+                        {formatarPreco(produto.Preco)}
+                      </Text>
+                      <Text style={{ color: CINZA, fontSize: 11, marginTop: 3 }}>
+                        Estoque: {produto.Quantidade_estoque}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Pressable
+                    onPress={() => adicionarCarrinho(produto)}
+                    style={{
+                      backgroundColor: VERDE,
+                      borderRadius: 11,
+                      padding: 12,
+                      alignItems: 'center',
+                      marginTop: 14,
+                      flexDirection: 'row',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <MaterialCommunityIcons name="plus" size={19} color="#FFFFFF" />
+                    <Text style={{ color: '#FFFFFF', fontWeight: 'bold', marginLeft: 6 }}>
+                      Adicionar ao carrinho
+                    </Text>
+                  </Pressable>
+                </Cartao>
+              ))
+            )}
           </>
         )}
 
         {/* PEDIDOS */}
         {aba === 'pedidos' && (
           <>
+            <BotaoVoltar />
+
             <Titulo subtitulo="Acompanhe a situação dos seus pedidos.">
               Meus pedidos
             </Titulo>
@@ -1151,25 +1350,6 @@ export default function AlunoScreen({ usuario, onSair }) {
           </>
         )}
       </ScrollView>
-
-      {/* MENU INFERIOR */}
-      <View
-        style={{
-          flexDirection: 'row',
-          backgroundColor: '#FFFFFF',
-          paddingHorizontal: 9,
-          paddingTop: 9,
-          paddingBottom: 10,
-          borderTopWidth: 1,
-          borderTopColor: '#E3EBE4',
-          elevation: 10,
-        }}
-      >
-        <BotaoAba nome="inicio" texto="Início" icone="home-outline" />
-        <BotaoAba nome="merenda" texto="Merenda" icone="food-apple-outline" />
-        <BotaoAba nome="cantina" texto="Cantina" icone="store-outline" />
-        <BotaoAba nome="pedidos" texto="Pedidos" icone="receipt-text-outline" />
-      </View>
     </View>
   );
 }

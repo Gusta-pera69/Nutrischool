@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 
@@ -17,6 +16,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AuthScreen from './AuthScreen';
 import AlunoScreen from './AlunoScreen';
 import MerendaFuncionarioScreen from './MerendaFuncionarioScreen';
+import CantinaFuncionarioScreen from './CantinaFuncionarioScreen';
+
 import { styles } from './styles';
 import { getDatabase } from './database';
 
@@ -111,10 +112,8 @@ export default function App() {
     }
 
     if (acesso === 'CANTINA') {
-      Alert.alert(
-        'Área da Cantina',
-        'O acesso foi confirmado. A tela de gerenciamento da Cantina ainda será implementada.'
-      );
+      setUsuarioLogado(usuario);
+      setTela('cantinaFuncionario');
       return;
     }
 
@@ -181,6 +180,23 @@ export default function App() {
         />
 
         <MerendaFuncionarioScreen
+          usuario={usuarioLogado}
+          onSair={sairFuncionario}
+        />
+      </>
+    );
+  }
+
+  // ÁREA DO FUNCIONÁRIO DA CANTINA
+  if (tela === 'cantinaFuncionario') {
+    return (
+      <>
+        <StatusBar
+          style="dark"
+          backgroundColor="#F3F8F4"
+        />
+
+        <CantinaFuncionarioScreen
           usuario={usuarioLogado}
           onSair={sairFuncionario}
         />

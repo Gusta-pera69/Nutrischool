@@ -69,7 +69,8 @@ export async function initializeDatabase() {
       data_cardapio TEXT NOT NULL UNIQUE,
       descricao TEXT NOT NULL,
       horario_limite_confirmacao TEXT NOT NULL,
-      imagem_uri TEXT
+      imagem_uri TEXT,
+      arquivado INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE TABLE IF NOT EXISTS ConfirmacaoMerenda (
@@ -135,7 +136,10 @@ export async function initializeDatabase() {
     );
   `);
 
-  // Compatibilidade com versões anteriores do banco
+  // ==========================================
+  // COMPATIBILIDADE COM VERSÕES ANTERIORES
+  // ==========================================
+
   const colunasUsuario = await db.getAllAsync(
     'PRAGMA table_info(Usuario)'
   );
@@ -152,6 +156,22 @@ export async function initializeDatabase() {
     await db.execAsync(`
       ALTER TABLE Usuario
       RENAME COLUMN senha_hash TO senha;
+    `);
+  }
+
+  // Adiciona arquivado aos bancos que já existiam
+  const colunasCardapio = await db.getAllAsync(
+    'PRAGMA table_info(CardapioMerenda)'
+  );
+
+  const possuiArquivado = colunasCardapio.some(
+    (coluna) => coluna.name === 'arquivado'
+  );
+
+  if (!possuiArquivado) {
+    await db.execAsync(`
+      ALTER TABLE CardapioMerenda
+      ADD COLUMN arquivado INTEGER NOT NULL DEFAULT 0;
     `);
   }
 
@@ -193,13 +213,37 @@ export async function verificarTabelas() {
 // CRUD DE CARDÁPIO DA MERENDA
 // ==========================================
 
-// LISTAR CARDÁPIOS
+// LISTAR TODOS OS CARDÁPIOS
 export async function listarCardapios() {
   const db = await getDatabase();
 
   return db.getAllAsync(`
     SELECT *
     FROM CardapioMerenda
+    ORDER BY data_cardapio DESC;
+  `);
+}
+
+// LISTAR CARDÁPIOS NÃO ARQUIVADOS
+export async function listarCardapiosAtivos() {
+  const db = await getDatabase();
+
+  return db.getAllAsync(`
+    SELECT *
+    FROM CardapioMerenda
+    WHERE arquivado = 0
+    ORDER BY data_cardapio ASC;
+  `);
+}
+
+// LISTAR CARDÁPIOS ARQUIVADOS
+export async function listarCardapiosArquivados() {
+  const db = await getDatabase();
+
+  return db.getAllAsync(`
+    SELECT *
+    FROM CardapioMerenda
+    WHERE arquivado = 1
     ORDER BY data_cardapio DESC;
   `);
 }
@@ -230,8 +274,9 @@ export async function cadastrarCardapio({
       data_cardapio,
       descricao,
       horario_limite_confirmacao,
-      imagem_uri
-    ) VALUES (?, ?, ?, ?);`,
+      imagem_uri,
+      arquivado
+    ) VALUES (?, ?, ?, ?, 0);`,
     [
       data_cardapio,
       descricao,
@@ -261,7 +306,8 @@ export async function atualizarCardapio(
          descricao = ?,
          horario_limite_confirmacao = ?,
          imagem_uri = ?
-     WHERE id_cardapio = ?;`,
+     WHERE id_cardapio = ?
+       AND arquivado = 0;`,
     [
       data_cardapio,
       descricao,
@@ -274,7 +320,39 @@ export async function atualizarCardapio(
   return resultado.changes;
 }
 
-// EXCLUIR CARDÁPIO
+// ARQUIVAR CARDÁPIO SEM APAGAR AS CONFIRMAÇÕES
+export async function arquivarCardapio(id) {
+  const db = await getDatabase();
+
+  const resultado = await db.runAsync(
+    `UPDATE CardapioMerenda
+     SET arquivado = 1
+     WHERE id_cardapio = ?
+       AND arquivado = 0;`,
+    [id]
+  );
+
+  return resultado.changes;
+}
+
+// RESTAURAR CARDÁPIO ARQUIVADO
+export async function restaurarCardapio(id) {
+  const db = await getDatabase();
+
+  const resultado = await db.runAsync(
+    `UPDATE CardapioMerenda
+     SET arquivado = 0
+     WHERE id_cardapio = ?
+       AND arquivado = 1;`,
+    [id]
+  );
+
+  return resultado.changes;
+}
+
+// EXCLUIR CARDÁPIO FISICAMENTE
+// Mantida por compatibilidade com o código antigo.
+// Na tela do funcionário, usaremos arquivarCardapio.
 export async function excluirCardapio(id) {
   const db = await getDatabase();
 
@@ -326,4 +404,172 @@ export async function listarAlunosConfirmados(idCardapio) {
     `,
     [idCardapio]
   );
+}
+
+// ==========================================
+// CRUD DE PRODUTOS DA CANTINA
+// ==========================================
+
+// VALIDAR DADOS DO PRODUTO
+function validarDadosProduto({
+  Nome,
+  Preco,
+  Quantidade_estoque,
+}) {
+  if (typeof Nome !== 'string' || !Nome.trim()) {
+    throw new Error('O nome do produto é obrigatório.');
+  }
+
+  if (
+    Preco === '' ||
+    Preco === null ||
+    Preco === undefined ||
+    !Number.isFinite(Number(Preco)) ||
+    Number(Preco) < 0
+  ) {
+    throw new Error('O preço precisa ser um número válido e não negativo.');
+  }
+
+  if (
+    Quantidade_estoque === '' ||
+    Quantidade_estoque === null ||
+    Quantidade_estoque === undefined ||
+    !Number.isInteger(Number(Quantidade_estoque)) ||
+    Number(Quantidade_estoque) < 0
+  ) {
+    throw new Error('O estoque precisa ser um número inteiro não negativo.');
+  }
+}
+
+// CADASTRAR PRODUTO
+export async function cadastrarProduto({
+  Nome,
+  Preco,
+  Quantidade_estoque,
+  imagem_uri = null,
+}) {
+  validarDadosProduto({
+    Nome,
+    Preco,
+    Quantidade_estoque,
+  });
+
+  const db = await getDatabase();
+
+  const resultado = await db.runAsync(
+    `INSERT INTO ProdutoCantina (
+      Nome,
+      Preco,
+      Quantidade_estoque,
+      imagem_uri
+    ) VALUES (?, ?, ?, ?);`,
+    [
+      Nome.trim(),
+      Number(Preco),
+      Number(Quantidade_estoque),
+      imagem_uri,
+    ]
+  );
+
+  return resultado.lastInsertRowId;
+}
+
+// LISTAR TODOS OS PRODUTOS
+export async function listarProdutos() {
+  const db = await getDatabase();
+
+  return db.getAllAsync(`
+    SELECT *
+    FROM ProdutoCantina
+    ORDER BY Nome ASC;
+  `);
+}
+
+// LISTAR SOMENTE PRODUTOS DISPONÍVEIS
+export async function listarProdutosDisponiveis() {
+  const db = await getDatabase();
+
+  return db.getAllAsync(`
+    SELECT *
+    FROM ProdutoCantina
+    WHERE Quantidade_estoque > 0
+    ORDER BY Nome ASC;
+  `);
+}
+
+// BUSCAR PRODUTO PELO ID
+export async function buscarProdutoPorId(id) {
+  const db = await getDatabase();
+
+  return db.getFirstAsync(
+    `SELECT *
+     FROM ProdutoCantina
+     WHERE id_produto = ?;`,
+    [id]
+  );
+}
+
+// BUSCAR PRODUTOS PELO NOME
+export async function buscarProdutos(termo) {
+  const db = await getDatabase();
+
+  const pesquisa = `%${String(termo ?? '').trim()}%`;
+
+  return db.getAllAsync(
+    `SELECT *
+     FROM ProdutoCantina
+     WHERE Nome LIKE ?
+     ORDER BY Nome ASC;`,
+    [pesquisa]
+  );
+}
+
+// ATUALIZAR PRODUTO
+export async function atualizarProduto(
+  id,
+  {
+    Nome,
+    Preco,
+    Quantidade_estoque,
+    imagem_uri = null,
+  }
+) {
+  validarDadosProduto({
+    Nome,
+    Preco,
+    Quantidade_estoque,
+  });
+
+  const db = await getDatabase();
+
+  const resultado = await db.runAsync(
+    `UPDATE ProdutoCantina
+     SET Nome = ?,
+         Preco = ?,
+         Quantidade_estoque = ?,
+         imagem_uri = ?
+     WHERE id_produto = ?;`,
+    [
+      Nome.trim(),
+      Number(Preco),
+      Number(Quantidade_estoque),
+      imagem_uri,
+      id,
+    ]
+  );
+
+  return resultado.changes;
+}
+
+// EXCLUIR PRODUTO
+export async function excluirProduto(id) {
+  const db = await getDatabase();
+
+  const resultado = await db.runAsync(
+    `DELETE FROM ProdutoCantina
+     WHERE id_produto = ?;`,
+    [id]
+  );
+
+  return resultado.changes;
 }
