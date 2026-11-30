@@ -1,7 +1,6 @@
 --NutriSchool--script do banco (SQLite)
 -- Pode ser testado em https://sqliteonline.com ou no DB Browser for SQLite.
 
-
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE Usuario (
@@ -102,7 +101,7 @@ CREATE TABLE ItemPedido (
 );
 
 INSERT INTO Usuario
-    (id_usuario, email, senha_hash, CPF, tipo_usuario, status_da_conta, data_inativacao)
+    (id_usuario, email, senha, CPF, tipo_usuario, status_da_conta, data_inativacao)
 VALUES
     (1, 'ana@teste.local',      'HASH_DEMO_ANA',      NULL,          'ALUNO',       'ativo', NULL),
     (2, 'bruno@teste.local',    'HASH_DEMO_BRUNO',    NULL,          'ALUNO',       'ativo', NULL),
@@ -137,7 +136,7 @@ VALUES
     (3, '2026-11-11', 'Arroz, feijao e carne moida', '09:30', NULL),
     (4, '2026-11-12', 'Sopa de legumes', '09:30', NULL),
     (5, '2026-11-13', 'Arroz, feijao e ovo', '09:30', NULL);
-    
+
 INSERT INTO ConfirmacaoMerenda
     (id_confirmacao, id_aluno, id_cardapio, data_confirmacao)
 VALUES
@@ -178,4 +177,3 @@ SELECT * FROM ConfirmacaoMerenda;
 SELECT * FROM Pedido;
 SELECT * FROM ProdutoCantina;
 SELECT * FROM ItemPedido;
-

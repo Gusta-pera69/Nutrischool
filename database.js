@@ -1,4 +1,3 @@
-
 import * as SQLite from 'expo-sqlite';
 
 const DATABASE_NAME = 'nutrischool.db';
@@ -139,25 +138,6 @@ export async function initializeDatabase() {
   // ==========================================
   // COMPATIBILIDADE COM VERSÕES ANTERIORES
   // ==========================================
-
-  const colunasUsuario = await db.getAllAsync(
-    'PRAGMA table_info(Usuario)'
-  );
-
-  const possuiSenha = colunasUsuario.some(
-    (coluna) => coluna.name === 'senha'
-  );
-
-  const possuiSenhaHash = colunasUsuario.some(
-    (coluna) => coluna.name === 'senha_hash'
-  );
-
-  if (!possuiSenha && possuiSenhaHash) {
-    await db.execAsync(`
-      ALTER TABLE Usuario
-      RENAME COLUMN senha_hash TO senha;
-    `);
-  }
 
   // Adiciona arquivado aos bancos que já existiam
   const colunasCardapio = await db.getAllAsync(
