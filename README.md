@@ -53,6 +53,37 @@ npx expo start
 - Caso a rede apresente problemas de conexão, execute `npx expo start --tunnel`.
 - O projeto utiliza Expo SDK 56. Confira a compatibilidade do Expo Go antes de executar.
 
+## Organização dos arquivos
+
+As telas ficam separadas por responsabilidade para facilitar a manutenção e a apresentação de cada parte do aplicativo. Os arquivos de entrada de autenticação podem ser enviados individualmente aos integrantes responsáveis; a implementação visual e as regras compartilhadas ficam em `AuthFormScreen.js` para evitar duplicação.
+
+```text
+NutriSchool/
+├── App.js                         # Navegação e estado principal do aplicativo
+├── AuthScreen.js                  # Seleciona a tela de login/cadastro
+├── screens/
+│   ├── HomeScreen.js              # Seleção de perfil
+│   ├── AlunoScreen.js             # Área do aluno
+│   ├── MerendaFuncionarioScreen.js# Área de gestão da merenda
+│   ├── CantinaFuncionarioScreen.js# Área de gestão da cantina
+│   └── auth/
+│       ├── LoginAlunoScreen.js
+│       ├── CadastroAlunoScreen.js
+│       ├── LoginFuncionarioScreen.js
+│       ├── CadastroFuncionarioScreen.js
+│       └── AuthFormScreen.js      # Formulário e componentes comuns de autenticação
+├── components/                    # Componentes reutilizáveis (quando necessário)
+├── services/
+│   └── authService.js             # Regras de cadastro e autenticação
+├── database/
+│   └── database.js                # Inicialização e operações SQLite
+├── styles/
+│   └── styles.js                  # Estilos compartilhados
+└── docs/                          # DER, referências e script SQL
+```
+
+A separação é organizacional: a navegação, os recursos existentes e a aparência das telas permanecem os mesmos.
+
 ## Banco de dados
 
 O banco de dados do NutriSchool utiliza SQLite e um modelo relacional composto por 8 tabelas, responsáveis por organizar as informações dos usuários, alunos, funcionários, merenda, produtos e pedidos.
@@ -152,3 +183,51 @@ O planejamento das operações do banco contempla:
 - Script SQL: [`docs/script-banco.sql`](docs/script-banco.sql).
 
 ---
+- **Sthepany:Design-Documentadora**
+### Como desenvolvi as telas de Login e Cadastro do Aluno
+
+Para desenvolver essas telas, utilizei React Native e JavaScript, organizando o login e o cadastro em arquivos separados.
+
+**Tela de Login do Aluno**
+
+Comecei criando os campos de e-mail e senha, utilizando componentes `TextInput`. Implementei o controle dos campos com `useState`, a opção de mostrar ou ocultar a senha e a validação para verificar se os dados foram preenchidos corretamente.
+
+Depois, conectei o formulário à função `entrarAluno`, localizada no serviço de autenticação, para realizar o acesso do aluno ao sistema.
+
+**Tela de Cadastro do Aluno**
+
+Desenvolvi um formulário com os campos de nome completo, turma, e-mail e senha. Também implementei uma lista de opções para selecionar a turma e a possibilidade de visualizar a senha digitada.
+
+Adicionei validações para impedir o envio de informações incompletas ou de um e-mail inválido. Após preencher os dados corretamente, o formulário utiliza a função `cadastrarAluno` para realizar o cadastro.
+
+**Organização e interface**
+
+Nas duas telas, utilizei componentes como `View`, `Text`, `Pressable` e `ScrollView`, além de ícones da biblioteca MaterialCommunityIcons. Também utilizei os estilos compartilhados do projeto para manter a identidade visual do NutriSchool.
+
+Por fim, mantive as telas independentes, facilitando a organização e a manutenção do código.
+
+- **Alanys:Design-Documentadora**
+
+### Como desenvolvi as telas de Login e Cadastro do Funcionário
+
+Para desenvolver essas telas, utilizei React Native e JavaScript, separando o login e o cadastro em arquivos independentes.
+
+**Tela de Login do Funcionário**
+
+Desenvolvi um formulário com os campos de CPF e senha. Implementei a formatação automática do CPF, permitindo que os números sejam exibidos no padrão correto, além da opção de mostrar ou ocultar a senha.
+
+Também adicionei validações para verificar se os campos foram preenchidos e se o CPF possui os 11 números necessários. Depois, conectei o formulário à função `entrarFuncionario`, responsável por realizar a autenticação do funcionário.
+
+**Tela de Cadastro do Funcionário**
+
+Criei um formulário com os campos de nome completo, tipo de acesso, CPF e senha.
+
+Implementei a seleção entre as áreas Cantina e Merenda, a formatação do CPF e a opção de visualizar a senha. Também desenvolvi validações para impedir o envio de informações incompletas ou de um CPF inválido.
+
+Após o preenchimento correto, o formulário utiliza a função `cadastrarFuncionario` para realizar o cadastro. Quando o processo é concluído, o sistema apresenta uma mensagem de confirmação e permite retornar à tela de login.
+
+**Organização e interface**
+
+Nas duas telas, utilizei componentes do React Native, como `View`, `Text`, `TextInput`, `Pressable` e `ScrollView`, além dos ícones da biblioteca MaterialCommunityIcons.
+
+Também utilizei os estilos compartilhados do projeto para manter o padrão visual do NutriSchool e organizei cada tela em seu próprio arquivo.
