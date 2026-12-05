@@ -3,60 +3,19 @@ import { StatusBar } from 'expo-status-bar';
 
 import {
   Alert,
-  Image,
-  Pressable,
-  ScrollView,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
 
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import AuthScreen from './AuthScreen';
-import AlunoScreen from './AlunoScreen';
-import MerendaFuncionarioScreen from './MerendaFuncionarioScreen';
-import CantinaFuncionarioScreen from './CantinaFuncionarioScreen';
+import AlunoScreen from './screens/AlunoScreen';
+import MerendaFuncionarioScreen from './screens/MerendaFuncionarioScreen';
+import CantinaFuncionarioScreen from './screens/CantinaFuncionarioScreen';
+import HomeScreen from './screens/HomeScreen';
 
-import { styles } from './styles';
-import { getDatabase } from './database';
-
-// CARTÃO DE SELEÇÃO DE PERFIL
-function CartaoPerfil({
-  perfil,
-  descricao,
-  icone,
-  aoSelecionar,
-}) {
-  return (
-    <Pressable
-      onPress={aoSelecionar}
-      style={({ pressed }) => [
-        styles.cartao,
-        pressed && styles.cartaoPressionado,
-      ]}
-      accessibilityRole="button"
-    >
-      <View style={styles.circuloIcone}>
-        <MaterialCommunityIcons
-          name={icone}
-          size={76}
-          color="#174B36"
-        />
-      </View>
-
-      <Text style={styles.nomePerfil}>
-        {perfil}
-      </Text>
-
-      <Text style={styles.descricao}>
-        {descricao}
-      </Text>
-
-      <View style={styles.detalheVerde} />
-    </Pressable>
-  );
-}
+import { styles } from './styles/styles';
+import { getDatabase } from './database/database';
 
 // APLICATIVO PRINCIPAL
 export default function App() {
@@ -64,8 +23,6 @@ export default function App() {
   const [tela, setTela] = useState('inicio');
   const [usuarioLogado, setUsuarioLogado] = useState(null);
 
-  const { width } = useWindowDimensions();
-  const tamanhoLogo = Math.min(width * 0.38, 150);
 
   // INICIALIZA O BANCO SQLITE
   useEffect(() => {
@@ -224,80 +181,9 @@ export default function App() {
 
   // TELA INICIAL
   return (
-    <View style={styles.tela}>
-      <StatusBar
-        style="dark"
-        backgroundColor="#F3F8F4"
-      />
-
-      {/* ONDAS DECORATIVAS */}
-      <View
-        pointerEvents="none"
-        style={styles.ondas}
-      >
-        <View style={[styles.onda, styles.ondaClara]} />
-        <View style={[styles.onda, styles.ondaMedia]} />
-        <View style={[styles.onda, styles.ondaVerde]} />
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.conteudo}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* LOGO */}
-        <Image
-          source={require('./assets/logo.png')}
-          style={{
-            width: tamanhoLogo,
-            height: tamanhoLogo,
-          }}
-          resizeMode="contain"
-        />
-
-        <Text style={styles.marca}>
-          NutriSchool
-        </Text>
-
-        {/* APRESENTAÇÃO */}
-        <View style={styles.apresentacao}>
-          <Text style={styles.titulo}>
-            Bem-vindo ao NutriSchool!
-          </Text>
-
-          <Text style={styles.subtitulo}>
-            Selecione seu perfil para continuar.
-          </Text>
-        </View>
-
-        {/* DIVISOR */}
-        <View style={styles.divisor}>
-          <View style={styles.linha} />
-
-          <MaterialCommunityIcons
-            name="leaf"
-            size={25}
-            color="#75B28A"
-          />
-
-          <View style={styles.linha} />
-        </View>
-
-        {/* ALUNO */}
-        <CartaoPerfil
-          perfil="Aluno"
-          descricao="Acesse o cardápio e confira suas refeições."
-          icone="school-outline"
-          aoSelecionar={() => abrirLogin('Aluno')}
-        />
-
-        {/* FUNCIONÁRIO */}
-        <CartaoPerfil
-          perfil="Funcionário"
-          descricao="Cadastre e gerencie os cardápios da merenda."
-          icone="chef-hat"
-          aoSelecionar={() => abrirLogin('Funcionário')}
-        />
-      </ScrollView>
-    </View>
+    <>
+      <StatusBar style="dark" backgroundColor="#F3F8F4" />
+      <HomeScreen onSelecionarPerfil={abrirLogin} />
+    </>
   );
 }

@@ -1,10 +1,9 @@
 
 # Changelog - NutriSchool
 
-## [1.0.0-rc.1] - 04/12/2026
-- Correções de bugs.
-- Ajustes após testes de usabilidade.
-- Preparação da versão candidata para lançamento.
+## [1.0.0] - 04/12/2026
+- Correções de bugs e ajustes após testes de usabilidade.
+- Organização dos arquivos por tela e responsabilidade, preservando a navegação e a interface existentes.
 
 ## [0.2.0] - 27/11/2026
 - Funcionalidades da Sprint 2.

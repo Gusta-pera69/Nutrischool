@@ -1,5 +1,5 @@
 
-import { getDatabase } from './database';
+import { getDatabase } from '../database/database';
 
 // ======================================
 // CADASTRAR ALUNO

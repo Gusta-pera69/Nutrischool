@@ -1,8 +1,8 @@
-
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Image,
   Pressable,
   ScrollView,
@@ -15,7 +15,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 
-import { getDatabase } from './database';
+import { getDatabase } from '../database/database';
 
 const VERDE = '#287A4B';
 const VERDE_ESCURO = '#174B36';
@@ -26,9 +26,8 @@ const BRANCO = '#FFFFFF';
 
 const FILTROS_PEDIDOS = [
   { id: 'TODOS', nome: 'Todos' },
-  { id: 'PENDENTE', nome: 'Pré-reservados' },
+  { id: 'PENDENTE', nome: 'Pendentes' },
   { id: 'PREPARANDO', nome: 'Preparando' },
-  { id: 'PRONTO', nome: 'Prontos' },
 ];
 
 function formatarPreco(valor) {
@@ -73,7 +72,7 @@ function formatarDataCurta(valor) {
 function nomeStatus(status) {
   switch (status) {
     case 'PENDENTE':
-      return 'Pré-reservado';
+      return 'Pendente';
     case 'PREPARANDO':
       return 'Preparando';
     case 'PRONTO':
@@ -129,8 +128,6 @@ function situacaoEstoque(quantidade) {
   };
 }
 
-// Componentes fora da tela principal para preservar sua identidade
-// durante as atualizações de estado.
 function Cartao({ children, estilo }) {
   return <View style={[styles.cartao, estilo]}>{children}</View>;
 }
@@ -669,18 +666,25 @@ export default function CantinaFuncionarioScreen({ usuario, onSair }) {
       .includes(busca.trim().toLowerCase())
   );
 
+  // PEDIDOS: somente pedidos que ainda estão em andamento.
+  // PRONTO e CANCELADO ficam exclusivamente no Histórico.
   const pedidosFiltrados = pedidos.filter(pedido => {
+    const estaEmAndamento =
+      pedido.status === 'PENDENTE' ||
+      pedido.status === 'PREPARANDO';
+
+    if (!estaEmAndamento) {
+      return false;
+    }
+
     if (filtroPedido === 'TODOS') {
-      return (
-        pedido.status === 'PENDENTE' ||
-        pedido.status === 'PREPARANDO' ||
-        pedido.status === 'PRONTO'
-      );
+      return true;
     }
 
     return pedido.status === filtroPedido;
   });
 
+  // HISTÓRICO: pedidos finalizados ou cancelados.
   const pedidosHistorico = pedidos.filter(
     pedido =>
       pedido.status === 'CANCELADO' ||
@@ -777,6 +781,347 @@ export default function CantinaFuncionarioScreen({ usuario, onSair }) {
         />
       </View>
 
+      {aba === 'estoque' && telaEstoque === 'lista' ? (
+        <FlatList
+          data={produtosFiltrados}
+          keyExtractor={produto => String(produto.id_produto)}
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.conteudo}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="always"
+          keyboardDismissMode="none"
+          removeClippedSubviews
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          updateCellsBatchingPeriod={50}
+          ListHeaderComponent={(
+            <>
+              {atualizando && (
+                <View style={styles.avisoAtualizacao}>
+                  <ActivityIndicator size="small" color={VERDE} />
+                  <Text style={styles.textoPequeno}>
+                    Atualizando informações...
+                  </Text>
+                </View>
+              )}
+
+              <View style={styles.cabecalhoSecao}>
+                <Text style={styles.tituloSecao}>Controle de estoque</Text>
+                <Text style={styles.descricaoSecao}>
+                  Gerencie os produtos disponíveis na Cantina.
+                </Text>
+              </View>
+
+              <View style={styles.resumo}>
+                <View style={styles.resumoItem}>
+                  <MaterialCommunityIcons name="food" size={22} color={VERDE} />
+                  <Text style={styles.resumoNumero}>{totalProdutos}</Text>
+                  <Text style={styles.resumoLegenda}>Produtos</Text>
+                </View>
+
+                <View style={styles.linhaResumo} />
+
+                <View style={styles.resumoItem}>
+                  <MaterialCommunityIcons name="alert-outline" size={22} color="#B87928" />
+                  <Text style={[styles.resumoNumero, { color: '#A66B16' }]}>
+                    {produtosEstoqueBaixo}
+                  </Text>
+                  <Text style={styles.resumoLegenda}>Estoque baixo</Text>
+                </View>
+
+                <View style={styles.linhaResumo} />
+
+                <View style={styles.resumoItem}>
+                  <MaterialCommunityIcons name="alert-circle-outline" size={22} color="#B83232" />
+                  <Text style={[styles.resumoNumero, { color: '#B83232' }]}>
+                    {produtosSemEstoque}
+                  </Text>
+                  <Text style={styles.resumoLegenda}>Sem estoque</Text>
+                </View>
+              </View>
+
+              <Pressable style={styles.botaoAdicionar} onPress={abrirCadastro}>
+                <MaterialCommunityIcons name="plus-circle-outline" size={21} color={BRANCO} />
+                <Text style={styles.textoBotaoAdicionar}>Adicionar novo produto</Text>
+              </Pressable>
+
+              <View style={styles.linhaTituloLista}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.tituloCartao}>Produtos cadastrados</Text>
+                  <Text style={styles.textoPequeno}>
+                    {produtos.length} produto(s) cadastrado(s)
+                  </Text>
+                </View>
+
+                <Pressable onPress={carregarDados}>
+                  <MaterialCommunityIcons name="refresh" size={23} color={VERDE} />
+                </Pressable>
+              </View>
+
+              <View style={styles.buscaContainer}>
+                <MaterialCommunityIcons name="magnify" size={20} color={CINZA} />
+                <TextInput
+                  style={styles.inputBusca}
+                  value={busca}
+                  onChangeText={setBusca}
+                  placeholder="Buscar produto..."
+                  placeholderTextColor="#89958C"
+                />
+                {busca.length > 0 && (
+                  <Pressable onPress={() => setBusca('')}>
+                    <MaterialCommunityIcons name="close-circle" size={19} color={CINZA} />
+                  </Pressable>
+                )}
+              </View>
+            </>
+          )}
+          renderItem={({ item: produto }) => {
+            const situacao = situacaoEstoque(produto.Quantidade_estoque);
+
+            return (
+              <Cartao>
+                <View style={styles.linhaProduto}>
+                  {produto.imagem_uri ? (
+                    <Image source={{ uri: produto.imagem_uri }} style={styles.imagemProduto} />
+                  ) : (
+                    <View style={styles.imagemProdutoVazia}>
+                      <MaterialCommunityIcons name="food-outline" size={30} color={VERDE} />
+                    </View>
+                  )}
+
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.nomeProduto}>{produto.Nome}</Text>
+                    <Text style={styles.precoProduto}>{formatarPreco(produto.Preco)}</Text>
+                    <Text style={styles.estoqueProduto}>
+                      Estoque: {produto.Quantidade_estoque} unidade(s)
+                    </Text>
+
+                    <View style={[styles.etiquetaEstoque, { backgroundColor: situacao.fundo }]}>
+                      <MaterialCommunityIcons name={situacao.icone} size={14} color={situacao.texto} />
+                      <Text style={[styles.textoEtiquetaEstoque, { color: situacao.texto }]}>
+                        {situacao.nome}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.acoesProduto}>
+                  <Pressable style={styles.botaoEditar} onPress={() => editarProduto(produto)}>
+                    <MaterialCommunityIcons name="pencil-outline" size={17} color={VERDE} />
+                    <Text style={styles.textoBotaoEditar}>Editar</Text>
+                  </Pressable>
+
+                  <Pressable style={styles.botaoExcluir} onPress={() => confirmarExclusao(produto)}>
+                    <MaterialCommunityIcons name="delete-outline" size={17} color="#B83232" />
+                    <Text style={styles.textoBotaoExcluir}>Excluir</Text>
+                  </Pressable>
+                </View>
+              </Cartao>
+            );
+          }}
+          ListEmptyComponent={(
+            <View style={styles.vazio}>
+              <MaterialCommunityIcons name="package-variant" size={42} color="#AAB8AC" />
+              <Text style={styles.vazioTitulo}>Nenhum produto encontrado</Text>
+              <Text style={styles.textoPequeno}>
+                Cadastre um produto ou altere sua busca.
+              </Text>
+            </View>
+          )}
+          ListFooterComponent={(
+            <Pressable style={styles.botaoAtualizar} onPress={carregarDados}>
+              <MaterialCommunityIcons name="refresh" size={18} color={VERDE} />
+              <Text style={styles.textoBotaoAtualizar}>Atualizar informações</Text>
+            </Pressable>
+          )}
+        />
+      ) : aba === 'pedidos' ? (
+        <FlatList
+          data={pedidosFiltrados}
+          keyExtractor={pedido => String(pedido.id_pedido)}
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.conteudo}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          updateCellsBatchingPeriod={50}
+          removeClippedSubviews
+          ListHeaderComponent={(
+            <>
+              {atualizando && (
+                <View style={styles.avisoAtualizacao}>
+                  <ActivityIndicator size="small" color={VERDE} />
+                  <Text style={styles.textoPequeno}>Atualizando informações...</Text>
+                </View>
+              )}
+
+              <View style={styles.cabecalhoSecao}>
+                <Text style={styles.tituloSecao}>Pedidos da Cantina</Text>
+                <Text style={styles.descricaoSecao}>
+                  Acompanhe os pedidos e atualize o preparo.
+                </Text>
+              </View>
+
+              <View style={styles.filtros}>
+                {FILTROS_PEDIDOS.map(filtro => {
+                  const selecionado = filtroPedido === filtro.id;
+                  return (
+                    <Pressable
+                      key={filtro.id}
+                      onPress={() => setFiltroPedido(filtro.id)}
+                      style={[styles.filtro, selecionado && styles.filtroSelecionado]}
+                    >
+                      <Text style={[styles.textoFiltro, selecionado && styles.textoFiltroSelecionado]}>
+                        {filtro.nome}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
+          renderItem={({ item: pedido }) => (
+            <CartaoPedido
+              pedido={pedido}
+              expandido={pedidoExpandido === pedido.id_pedido}
+              itens={itensPedido[pedido.id_pedido] || []}
+              carregandoItens={carregandoItens}
+              onDetalhes={() => carregarItensDoPedido(pedido.id_pedido)}
+              onPreparar={() => confirmarAcaoPedido(pedido, 'PREPARANDO')}
+              onPronto={() => confirmarAcaoPedido(pedido, 'PRONTO')}
+            />
+          )}
+          ListEmptyComponent={(
+            <View style={styles.vazio}>
+              <MaterialCommunityIcons name="clipboard-text-outline" size={43} color="#AAB8AC" />
+              <Text style={styles.vazioTitulo}>Nenhum pedido nesta categoria</Text>
+              <Text style={styles.textoPequeno}>
+                Os novos pedidos dos alunos aparecerão aqui.
+              </Text>
+            </View>
+          )}
+          ListFooterComponent={(
+            <Pressable style={styles.botaoAtualizar} onPress={carregarDados}>
+              <MaterialCommunityIcons name="refresh" size={18} color={VERDE} />
+              <Text style={styles.textoBotaoAtualizar}>Atualizar informações</Text>
+            </Pressable>
+          )}
+        />
+      ) : aba === 'historico' ? (
+        <FlatList
+          data={pedidosHistorico}
+          keyExtractor={pedido => String(pedido.id_pedido)}
+          extraData={[pedidoExpandido, itensPedido, carregandoItens]}
+          style={[{ flex: 1 }, styles.tabela]}
+          contentContainerStyle={{ padding: 0 }}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          updateCellsBatchingPeriod={50}
+          removeClippedSubviews
+          ListHeaderComponent={(
+            <>
+              {atualizando && (
+                <View style={styles.avisoAtualizacao}>
+                  <ActivityIndicator size="small" color={VERDE} />
+                  <Text style={styles.textoPequeno}>Atualizando informações...</Text>
+                </View>
+              )}
+
+              <View style={styles.cabecalhoSecao}>
+                <Text style={styles.tituloSecao}>Histórico de pedidos</Text>
+                <Text style={styles.descricaoSecao}>
+                  Consulte os pedidos prontos e cancelados.
+                </Text>
+              </View>
+
+              <View style={styles.tabelaCabecalho}>
+                  <Text style={[styles.tabelaTitulo, styles.colunaData]}>Data</Text>
+                  <Text style={[styles.tabelaTitulo, styles.colunaNome]}>Nome</Text>
+                  <Text style={[styles.tabelaTitulo, styles.colunaValor]}>Valor</Text>
+                <Text style={[styles.tabelaTitulo, styles.colunaEstado]}>Estado</Text>
+              </View>
+            </>
+          )}
+          renderItem={({ item: pedido }) => {
+            const cores = corStatus(pedido.status);
+            return (
+              <Pressable
+                style={styles.tabelaLinha}
+                onPress={() => carregarItensDoPedido(pedido.id_pedido)}
+              >
+                <View style={styles.colunaData}>
+                  <Text style={styles.tabelaTexto}>{formatarDataCurta(pedido.data_hora_pedido)}</Text>
+                  <Text style={styles.tabelaSubtexto}>#{pedido.id_pedido}</Text>
+                </View>
+                <View style={styles.colunaNome}>
+                  <Text style={styles.tabelaNome} numberOfLines={2}>{pedido.nome_aluno || 'Aluno'}</Text>
+                  <Text style={styles.tabelaSubtexto} numberOfLines={1}>{pedido.turma_aluno || 'Sem turma'}</Text>
+                </View>
+                <Text style={[styles.tabelaValor, styles.colunaValor]}>
+                  {formatarPreco(pedido.valor_total)}
+                </Text>
+                <View style={styles.colunaEstado}>
+                  <View style={[styles.tabelaStatus, { backgroundColor: cores.fundo }]}>
+                    <Text style={[styles.tabelaStatusTexto, { color: cores.texto }]}>
+                      {nomeStatus(pedido.status)}
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
+            );
+          }}
+          ListEmptyComponent={(
+            <View style={styles.vazio}>
+              <MaterialCommunityIcons name="history" size={43} color="#AAB8AC" />
+              <Text style={styles.vazioTitulo}>Histórico vazio</Text>
+              <Text style={styles.textoPequeno}>
+                Os pedidos concluídos ou cancelados aparecerão aqui.
+              </Text>
+            </View>
+          )}
+          ListFooterComponent={(
+            <>
+              <Text style={styles.ajudaHistorico}>
+                Toque em um pedido para consultar seus itens.
+              </Text>
+
+              {pedidoExpandido !== null && pedidosHistorico.some(pedido => pedido.id_pedido === pedidoExpandido) && (
+                <Cartao>
+                  <View style={styles.linhaTituloLista}>
+                    <Text style={styles.tituloCartao}>Itens do pedido #{pedidoExpandido}</Text>
+                    <Pressable onPress={() => setPedidoExpandido(null)}>
+                      <MaterialCommunityIcons name="close" size={21} color={CINZA} />
+                    </Pressable>
+                  </View>
+                  {carregandoItens ? (
+                    <ActivityIndicator color={VERDE} />
+                  ) : (itensPedido[pedidoExpandido] || []).length === 0 ? (
+                    <Text style={styles.textoPequeno}>Nenhum item encontrado.</Text>
+                  ) : (
+                    (itensPedido[pedidoExpandido] || []).map(item => (
+                      <View key={item.id_item} style={styles.itemPedido}>
+                        <Text style={styles.itemPedidoNome}>{item.quantidade}x {item.Nome}</Text>
+                        <Text style={styles.itemPedidoPreco}>
+                          {formatarPreco(Number(item.Preco) * item.quantidade)}
+                        </Text>
+                      </View>
+                    ))
+                  )}
+                </Cartao>
+              )}
+
+              <Pressable style={styles.botaoAtualizar} onPress={carregarDados}>
+                <MaterialCommunityIcons name="refresh" size={18} color={VERDE} />
+                <Text style={styles.textoBotaoAtualizar}>Atualizar informações</Text>
+              </Pressable>
+            </>
+          )}
+        />
+      ) : (
       <ScrollView
         contentContainerStyle={styles.conteudo}
         showsVerticalScrollIndicator={false}
@@ -1152,7 +1497,7 @@ export default function CantinaFuncionarioScreen({ usuario, onSair }) {
             <View style={styles.cabecalhoSecao}>
               <Text style={styles.tituloSecao}>Pedidos da Cantina</Text>
               <Text style={styles.descricaoSecao}>
-                Acompanhe as pré-reservas e atualize o preparo.
+                Acompanhe os pedidos e atualize o preparo.
               </Text>
             </View>
 
@@ -1193,7 +1538,7 @@ export default function CantinaFuncionarioScreen({ usuario, onSair }) {
                   Nenhum pedido nesta categoria
                 </Text>
                 <Text style={styles.textoPequeno}>
-                  Quando os alunos realizarem pré-reservas, elas aparecerão aqui.
+                  Os novos pedidos dos alunos aparecerão aqui.
                 </Text>
               </View>
             ) : (
@@ -1375,6 +1720,7 @@ export default function CantinaFuncionarioScreen({ usuario, onSair }) {
           </Text>
         </Pressable>
       </ScrollView>
+      )}
     </View>
   );
 }

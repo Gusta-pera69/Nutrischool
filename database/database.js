@@ -89,6 +89,26 @@ export async function initializeDatabase() {
       UNIQUE (id_aluno, id_cardapio)
     );
 
+    -- Snapshot imutável do resultado da merenda após o prazo.
+    CREATE TABLE IF NOT EXISTS ResultadoMerenda (
+      id_resultado INTEGER PRIMARY KEY AUTOINCREMENT,
+      id_cardapio INTEGER NOT NULL,
+      id_aluno INTEGER NOT NULL,
+      resultado TEXT NOT NULL,
+      registrado_em TEXT NOT NULL,
+
+      FOREIGN KEY (id_cardapio)
+        REFERENCES CardapioMerenda(id_cardapio)
+        ON DELETE RESTRICT,
+
+      FOREIGN KEY (id_aluno)
+        REFERENCES Aluno(id_aluno)
+        ON DELETE RESTRICT,
+
+      CHECK (resultado IN ('CONFIRMOU', 'NAO_CONFIRMOU')),
+      UNIQUE (id_cardapio, id_aluno)
+    );
+
     CREATE TABLE IF NOT EXISTS Pedido (
       id_pedido INTEGER PRIMARY KEY AUTOINCREMENT,
       id_aluno INTEGER NOT NULL,
@@ -139,7 +159,6 @@ export async function initializeDatabase() {
   // COMPATIBILIDADE COM VERSÕES ANTERIORES
   // ==========================================
 
-  // Adiciona arquivado aos bancos que já existiam
   const colunasCardapio = await db.getAllAsync(
     'PRAGMA table_info(CardapioMerenda)'
   );
@@ -153,6 +172,83 @@ export async function initializeDatabase() {
       ALTER TABLE CardapioMerenda
       ADD COLUMN arquivado INTEGER NOT NULL DEFAULT 0;
     `);
+  }
+
+  const possuiAtualizadoEm = colunasCardapio.some(
+    (coluna) => coluna.name === 'atualizado_em'
+  );
+
+  if (!possuiAtualizadoEm) {
+    await db.execAsync(`
+      ALTER TABLE CardapioMerenda
+      ADD COLUMN atualizado_em TEXT;
+    `);
+  }
+
+  await db.execAsync(`
+    UPDATE CardapioMerenda
+    SET atualizado_em = datetime('now', 'localtime')
+    WHERE atualizado_em IS NULL;
+  `);
+
+  // ==========================================
+  // ÍNDICES PARA OTIMIZAÇÃO DAS CONSULTAS
+  // ==========================================
+
+  // IF NOT EXISTS evita recriar os índices toda vez que o app inicia.
+
+  await db.execAsync(`
+    CREATE INDEX IF NOT EXISTS idx_cardapio_arquivado_data
+      ON CardapioMerenda (arquivado, data_cardapio);
+
+    CREATE INDEX IF NOT EXISTS idx_confirmacao_id_cardapio
+      ON ConfirmacaoMerenda (id_cardapio);
+
+    CREATE INDEX IF NOT EXISTS idx_resultado_cardapio_resultado
+      ON ResultadoMerenda (id_cardapio, resultado);
+
+    CREATE INDEX IF NOT EXISTS idx_pedido_aluno_id
+      ON Pedido (id_aluno, id_pedido DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_itempedido_id_produto
+      ON ItemPedido (id_produto);
+
+    CREATE INDEX IF NOT EXISTS idx_produtocantina_nome
+      ON ProdutoCantina (Nome);
+
+    CREATE INDEX IF NOT EXISTS idx_produtocantina_nome_nocase
+      ON ProdutoCantina (Nome COLLATE NOCASE);
+  `);
+
+  // ==========================================
+  // TESTE TEMPORÁRIO COM 500 PRODUTOS FICTÍCIOS
+  // ==========================================
+
+  // Insere os registros apenas uma vez.
+  // Remover este bloco depois de concluir o teste de desempenho.
+
+  const testeExistente = await db.getFirstAsync(
+    `SELECT COUNT(*) AS total
+     FROM ProdutoCantina
+     WHERE Nome LIKE 'TESTE DESEMPENHO %';`
+  );
+
+  if (Number(testeExistente?.total ?? 0) === 0) {
+    await db.withTransactionAsync(async () => {
+      for (let i = 1; i <= 500; i++) {
+        const numero = String(i).padStart(3, '0');
+
+        await db.runAsync(
+          `INSERT INTO ProdutoCantina (
+            Nome,
+            Preco,
+            Quantidade_estoque,
+            imagem_uri
+          ) VALUES (?, ?, ?, ?);`,
+          [`TESTE DESEMPENHO ${numero}`, 5.5, 100, null]
+        );
+      }
+    });
   }
 
   return db;
@@ -193,7 +289,6 @@ export async function verificarTabelas() {
 // CRUD DE CARDÁPIO DA MERENDA
 // ==========================================
 
-// LISTAR TODOS OS CARDÁPIOS
 export async function listarCardapios() {
   const db = await getDatabase();
 
@@ -204,7 +299,6 @@ export async function listarCardapios() {
   `);
 }
 
-// LISTAR CARDÁPIOS NÃO ARQUIVADOS
 export async function listarCardapiosAtivos() {
   const db = await getDatabase();
 
@@ -216,7 +310,6 @@ export async function listarCardapiosAtivos() {
   `);
 }
 
-// LISTAR CARDÁPIOS ARQUIVADOS
 export async function listarCardapiosArquivados() {
   const db = await getDatabase();
 
@@ -228,7 +321,6 @@ export async function listarCardapiosArquivados() {
   `);
 }
 
-// BUSCAR CARDÁPIO PELO ID
 export async function buscarCardapioPorId(id) {
   const db = await getDatabase();
 
@@ -240,7 +332,18 @@ export async function buscarCardapioPorId(id) {
   );
 }
 
-// CADASTRAR CARDÁPIO
+function obterDataHoraLocal() {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = String(agora.getMonth() + 1).padStart(2, '0');
+  const dia = String(agora.getDate()).padStart(2, '0');
+  const hora = String(agora.getHours()).padStart(2, '0');
+  const minuto = String(agora.getMinutes()).padStart(2, '0');
+  const segundo = String(agora.getSeconds()).padStart(2, '0');
+
+  return `${ano}-${mes}-${dia} ${hora}:${minuto}:${segundo}`;
+}
+
 export async function cadastrarCardapio({
   data_cardapio,
   descricao,
@@ -255,20 +358,21 @@ export async function cadastrarCardapio({
       descricao,
       horario_limite_confirmacao,
       imagem_uri,
-      arquivado
-    ) VALUES (?, ?, ?, ?, 0);`,
+      arquivado,
+      atualizado_em
+    ) VALUES (?, ?, ?, ?, 0, ?);`,
     [
       data_cardapio,
       descricao,
       horario_limite_confirmacao,
       imagem_uri,
+      obterDataHoraLocal(),
     ]
   );
 
   return resultado.lastInsertRowId;
 }
 
-// EDITAR CARDÁPIO
 export async function atualizarCardapio(
   id,
   {
@@ -285,14 +389,16 @@ export async function atualizarCardapio(
      SET data_cardapio = ?,
          descricao = ?,
          horario_limite_confirmacao = ?,
-         imagem_uri = ?
+         imagem_uri = ?,
+         atualizado_em = ?
      WHERE id_cardapio = ?
        AND arquivado = 0;`,
     [
-      data_cardapio,
+      data_cardapario,
       descricao,
       horario_limite_confirmacao,
       imagem_uri,
+      obterDataHoraLocal(),
       id,
     ]
   );
@@ -300,7 +406,6 @@ export async function atualizarCardapio(
   return resultado.changes;
 }
 
-// ARQUIVAR CARDÁPIO SEM APAGAR AS CONFIRMAÇÕES
 export async function arquivarCardapio(id) {
   const db = await getDatabase();
 
@@ -315,7 +420,6 @@ export async function arquivarCardapio(id) {
   return resultado.changes;
 }
 
-// RESTAURAR CARDÁPIO ARQUIVADO
 export async function restaurarCardapio(id) {
   const db = await getDatabase();
 
@@ -330,9 +434,7 @@ export async function restaurarCardapio(id) {
   return resultado.changes;
 }
 
-// EXCLUIR CARDÁPIO FISICAMENTE
-// Mantida por compatibilidade com o código antigo.
-// Na tela do funcionário, usaremos arquivarCardapio.
+// Mantida para compatibilidade com o código antigo.
 export async function excluirCardapio(id) {
   const db = await getDatabase();
 
@@ -346,10 +448,9 @@ export async function excluirCardapio(id) {
 }
 
 // ==========================================
-// ACOMPANHAMENTO DAS CONFIRMAÇÕES DA MERENDA
+// ACOMPANHAMENTO DAS CONFIRMAÇÕES
 // ==========================================
 
-// LISTAR QUANTIDADE DE CONFIRMAÇÕES POR CARDÁPIO
 export async function listarResumoConfirmacoes() {
   const db = await getDatabase();
 
@@ -365,7 +466,6 @@ export async function listarResumoConfirmacoes() {
   `);
 }
 
-// LISTAR ALUNOS QUE CONFIRMARAM UM CARDÁPIO
 export async function listarAlunosConfirmados(idCardapio) {
   const db = await getDatabase();
 
@@ -387,10 +487,160 @@ export async function listarAlunosConfirmados(idCardapio) {
 }
 
 // ==========================================
+// FECHAMENTO E HISTÓRICO DA MERENDA
+// ==========================================
+
+export async function finalizarCardapiosVencidos() {
+  const db = await getDatabase();
+
+  const cardapiosAtivos = await db.getAllAsync(`
+    SELECT
+      id_cardapio,
+      data_cardapio,
+      horario_limite_confirmacao
+    FROM CardapioMerenda
+    WHERE arquivado = 0;
+  `);
+
+  const agora = new Date();
+
+  const vencidos = (cardapiosAtivos || []).filter((item) => {
+    if (!item.data_cardapario || !item.horario_limite_confirmacao) {
+      return false;
+    }
+
+    const [ano, mes, dia] = String(item.data_cardapario)
+      .split('-')
+      .map(Number);
+
+    const [hora, minuto] = String(item.horario_limite_confirmacao)
+      .split(':')
+      .map(Number);
+
+    const prazo = new Date(
+      ano,
+      mes - 1,
+      dia,
+      Number.isFinite(hora) ? hora : 0,
+      Number.isFinite(minuto) ? minuto : 0,
+      0,
+      0
+    );
+
+    const fimDoDia = new Date(ano, mes - 1, dia, 23, 59, 59, 999);
+
+    return (
+      !Number.isNaN(prazo.getTime()) &&
+      prazo <= agora &&
+      fimDoDia <= agora
+    );
+  });
+
+  for (const cardapio of vencidos) {
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `
+          INSERT OR IGNORE INTO ResultadoMerenda (
+            id_cardapio,
+            id_aluno,
+            resultado,
+            registrado_em
+          )
+          SELECT
+            ?,
+            A.id_aluno,
+            CASE
+              WHEN CM.id_confirmacao IS NOT NULL THEN 'CONFIRMOU'
+              ELSE 'NAO_CONFIRMOU'
+            END,
+            ?
+          FROM Aluno A
+          INNER JOIN Usuario U
+            ON U.id_usuario = A.id_usuario
+          INNER JOIN CardapioMerenda C
+            ON C.id_cardapio = ?
+          LEFT JOIN ConfirmacaoMerenda CM
+            ON CM.id_aluno = A.id_aluno
+           AND CM.id_cardapio = ?
+          WHERE U.status_da_conta = 'ativo'
+             OR (
+               U.status_da_conta = 'inativo'
+               AND datetime(U.data_inativacao) >
+                   datetime(C.data_cardapio || ' ' || C.horario_limite_confirmacao)
+             )
+             OR CM.id_confirmacao IS NOT NULL;
+        `,
+        [
+          cardapio.id_cardapio,
+          obterDataHoraLocal(),
+          cardapio.id_cardapio,
+          cardapio.id_cardapio,
+        ]
+      );
+
+      await db.runAsync(
+        `
+          UPDATE CardapioMerenda
+          SET arquivado = 1
+          WHERE id_cardapio = ?
+            AND arquivado = 0;
+        `,
+        [cardapio.id_cardapio]
+      );
+    });
+  }
+
+  return vencidos.length;
+}
+
+export async function listarResumoResultadosMerenda() {
+  const db = await getDatabase();
+
+  return db.getAllAsync(`
+    SELECT
+      id_cardapio,
+      COUNT(*) AS total_alunos,
+      SUM(CASE WHEN resultado = 'CONFIRMOU' THEN 1 ELSE 0 END)
+        AS total_confirmaram,
+      SUM(CASE WHEN resultado = 'NAO_CONFIRMOU' THEN 1 ELSE 0 END)
+        AS total_nao_confirmaram
+    FROM ResultadoMerenda
+    GROUP BY id_cardapio;
+  `);
+}
+
+export async function listarAlunosResultadoMerenda(
+  idCardapio,
+  resultado
+) {
+  if (!['CONFIRMOU', 'NAO_CONFIRMOU'].includes(resultado)) {
+    throw new Error('Resultado de merenda inválido.');
+  }
+
+  const db = await getDatabase();
+
+  return db.getAllAsync(
+    `
+      SELECT
+        A.id_aluno,
+        A.Nome,
+        A.Turma,
+        R.registrado_em
+      FROM ResultadoMerenda R
+      INNER JOIN Aluno A
+        ON A.id_aluno = R.id_aluno
+      WHERE R.id_cardapio = ?
+        AND R.resultado = ?
+      ORDER BY A.Nome COLLATE NOCASE ASC;
+    `,
+    [idCardapio, resultado]
+  );
+}
+
+// ==========================================
 // CRUD DE PRODUTOS DA CANTINA
 // ==========================================
 
-// VALIDAR DADOS DO PRODUTO
 function validarDadosProduto({
   Nome,
   Preco,
@@ -421,7 +671,6 @@ function validarDadosProduto({
   }
 }
 
-// CADASTRAR PRODUTO
 export async function cadastrarProduto({
   Nome,
   Preco,
@@ -454,7 +703,6 @@ export async function cadastrarProduto({
   return resultado.lastInsertRowId;
 }
 
-// LISTAR TODOS OS PRODUTOS
 export async function listarProdutos() {
   const db = await getDatabase();
 
@@ -465,7 +713,6 @@ export async function listarProdutos() {
   `);
 }
 
-// LISTAR SOMENTE PRODUTOS DISPONÍVEIS
 export async function listarProdutosDisponiveis() {
   const db = await getDatabase();
 
@@ -477,7 +724,6 @@ export async function listarProdutosDisponiveis() {
   `);
 }
 
-// BUSCAR PRODUTO PELO ID
 export async function buscarProdutoPorId(id) {
   const db = await getDatabase();
 
@@ -489,22 +735,6 @@ export async function buscarProdutoPorId(id) {
   );
 }
 
-// BUSCAR PRODUTOS PELO NOME
-export async function buscarProdutos(termo) {
-  const db = await getDatabase();
-
-  const pesquisa = `%${String(termo ?? '').trim()}%`;
-
-  return db.getAllAsync(
-    `SELECT *
-     FROM ProdutoCantina
-     WHERE Nome LIKE ?
-     ORDER BY Nome ASC;`,
-    [pesquisa]
-  );
-}
-
-// ATUALIZAR PRODUTO
 export async function atualizarProduto(
   id,
   {
@@ -541,7 +771,6 @@ export async function atualizarProduto(
   return resultado.changes;
 }
 
-// EXCLUIR PRODUTO
 export async function excluirProduto(id) {
   const db = await getDatabase();
 
